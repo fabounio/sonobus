@@ -2049,6 +2049,15 @@ void ChannelGroupsView::updateLayoutForRemotePeer(bool notify)
 
 
             pvf->inbox.items.add(FlexItem(namewidth, minitemheight, pvf->namebox).withMargin(0).withFlex(0));
+
+            // MODIF : vu-metre place juste a droite du nom du participant
+            pvf->inbox.items.add(FlexItem(4, 3));
+            if (i < 0) {
+                pvf->inbox.items.add(FlexItem(mainmeterwidth, minitemheight, *pvf->meter).withMargin(0).withFlex(0));
+            } else {
+                pvf->inbox.items.add(FlexItem(meterwidth, minitemheight, *pvf->meter).withMargin(0).withFlex(0));
+            }
+
             if (!isNarrow) {
                 pvf->inbox.items.add(FlexItem(6, 3));
                 pvf->inbox.items.add(FlexItem(mutebuttwidth, minitemheight, *pvf->muteButton).withMargin(0).withFlex(0));
@@ -2088,16 +2097,7 @@ void ChannelGroupsView::updateLayoutForRemotePeer(bool notify)
 
                 pvf->monbox.items.add(FlexItem(3, 3).withFlex(0.25));
 
-                if (i < 0 ) {
-                    pvf->monbox.items.add(FlexItem(mainmeterwidth, minitemheight, *pvf->meter).withMargin(0).withFlex(0));
-                    if (totalchans == 1) {
-                        // add gap
-                        pvf->monbox.items.add(FlexItem(meterwidth, minitemheight).withMargin(0).withFlex(0));
-                    }
-                } else {
-                    pvf->monbox.items.add(FlexItem(meterwidth, minitemheight, *pvf->meter).withMargin(0).withFlex(0));
-                }
-                pvf->monbox.items.add(FlexItem(4, 3));
+                // MODIF : vu-metre deplace a cote du nom (voir inbox)
 
                 //if (pannervisible)
                 {
@@ -2114,16 +2114,7 @@ void ChannelGroupsView::updateLayoutForRemotePeer(bool notify)
 
             }
             else {
-                if (i < 0) {
-                    pvf->monbox.items.add(FlexItem(mainmeterwidth, minitemheight, *pvf->meter).withMargin(0).withFlex(0));
-                    if (totalchans == 1) {
-                        // add gap
-                        pvf->monbox.items.add(FlexItem(meterwidth, minitemheight).withMargin(0).withFlex(0));
-                    }
-                } else {
-                    pvf->monbox.items.add(FlexItem(meterwidth, minitemheight, *pvf->meter).withMargin(0).withFlex(0));
-                }
-                pvf->monbox.items.add(FlexItem(4, 3));
+                // MODIF : vu-metre deplace a cote du nom (voir inbox)
 
                 //if (pannervisible) {
                     pvf->monbox.items.add(FlexItem(minPannerWidth, minitemheight, *pvf->panSlider).withMargin(0).withFlex(0.25).withMaxWidth(maxPannerWidth));
