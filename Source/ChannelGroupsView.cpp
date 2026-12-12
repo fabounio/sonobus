@@ -897,7 +897,7 @@ void ChannelGroupView::resized()
     mainbox.performLayout(getLocalBounds());
     
     if (panLabel) {
-        panLabel->setBounds(panSlider->getBounds().removeFromTop(16).translated(0, -2));
+        panLabel->setBounds(0, 0, 0, 0); // MODIF : etiquette masquee, elle chevauchait le bouton rotatif
     }
     
 
@@ -1220,13 +1220,24 @@ void ChannelGroupsView::paint(Graphics & g)
     }
 }
 
+// MODIF : position du bouton de balance a partir de la paire de panoramiques stereo
+static double stereoPairToBalance(float pan1, float pan2)
+{
+    if (pan2 < 0.999f) return jlimit(-1.0, 1.0, (pan2 - 1.0) * 0.5);
+    if (pan1 > -0.999f) return jlimit(-1.0, 1.0, (pan1 + 1.0) * 0.5);
+    return 0.0;
+}
+
 ChannelGroupView * ChannelGroupsView::createChannelGroupView(bool first)
 {
     ChannelGroupView * pvf = new ChannelGroupView();
 
     pvf->nameLabel = std::make_unique<Label>("name", "");
     pvf->nameLabel->setJustificationType(Justification::centredLeft);
-    pvf->nameLabel->setFont(15);
+    // MODIF : noms des participants plus gros, en gras et en blanc
+    pvf->nameLabel->setFont(Font(20.0f, Font::bold));
+    pvf->nameLabel->setColour(Label::textColourId, Colours::white);
+    pvf->nameLabel->setMinimumHorizontalScale(0.8f);
 
     pvf->nameEditor = std::make_unique<TextEditor>("name");
     pvf->nameEditor->setFont(15 * SonoLookAndFeel::getFontScale());
@@ -1338,7 +1349,8 @@ ChannelGroupView * ChannelGroupsView::createChannelGroupView(bool first)
     pvf->panLabel->setJustificationType(Justification::centredTop);
     pvf->panLabel->setAccessible(false);
 
-    pvf->panSlider     = std::make_unique<Slider>(Slider::LinearHorizontal,  Slider::NoTextBox);
+    // MODIF : panoramique en bouton rotatif (au lieu d'un curseur horizontal)
+    pvf->panSlider     = std::make_unique<Slider>(Slider::RotaryHorizontalVerticalDrag,  Slider::NoTextBox);
     //pvf->panSlider->setTextBoxStyle(Slider::TextBoxAbove, true, 60, 12);
     pvf->panSlider->setTitle(TRANS("Pan"));
     pvf->panSlider->setName(first ? "firstpan1": "pan1");
@@ -1358,6 +1370,9 @@ ChannelGroupView * ChannelGroupsView::createChannelGroupView(bool first)
     pvf->panSlider->setValue(0.1, dontSendNotification);
     pvf->panSlider->setValue(0.0, dontSendNotification);
     pvf->panSlider->setLookAndFeel(&pvf->panSliderLNF);
+    pvf->panSlider->setColour(Slider::rotarySliderFillColourId, Colour(0xffffd400));    // MODIF : arc jaune vif
+    pvf->panSlider->setColour(Slider::rotarySliderOutlineColourId, Colour(0xff5a5a5a)); // MODIF : rail gris clair
+    pvf->panSlider->setColour(Slider::thumbColourId, Colours::white);                   // MODIF : repere blanc
     pvf->singlePanner = true;
 
     std::unique_ptr<Drawable> destimg(Drawable::createFromImageData(BinaryData::chevron_forward_svg, BinaryData::chevron_forward_svgSize));
@@ -1929,7 +1944,7 @@ void ChannelGroupsView::updateLayoutForRemotePeer(bool notify)
     int destbuttwidth = 44;
     int destminbuttwidth = isNarrow ? 36 : 44;
     int monsliderwidth =  0 ;
-    int namewidth = isNarrow ? 88 :  110;
+    int namewidth = isNarrow ? 110 :  150; // MODIF : plus de place pour les noms (etait 88/110)
     int addrowheight = minitemheight - 2;
 
 #if JUCE_IOS || JUCE_ANDROID
@@ -2911,8 +2926,8 @@ void ChannelGroupsView::updateInputModeChannelViews(int specific)
 
         }
 
-        if (pvf->panSlider->isTwoValue()) {
-            pvf->panSlider->setMinAndMaxValues(processor.getInputChannelPan(changroup, 0), processor.getInputChannelPan(changroup, 1), dontSendNotification);
+        if ((!pvf->singlePanner)) {
+            pvf->panSlider->setValue(stereoPairToBalance(processor.getInputChannelPan(changroup, 0), processor.getInputChannelPan(changroup, 1)), dontSendNotification);
         }
         else {
             pvf->panSlider->setValue(processor.getInputChannelPan(changroup, chi), dontSendNotification);
@@ -3035,7 +3050,7 @@ void ChannelGroupsView::updatePeerModeChannelViews(int specific)
         mMainChannelView->panSlider->setDoubleClickReturnValue(true, 0.0);
 
         if (!mMainChannelView->singlePanner) {
-            mMainChannelView->panSlider->setSliderStyle(Slider::LinearHorizontal); // LinearBar
+            mMainChannelView->panSlider->setSliderStyle(Slider::RotaryHorizontalVerticalDrag); // MODIF : rotatif
             mMainChannelView->panSlider->setTextBoxStyle(Slider::NoTextBox, true, 10, 2); // TextBoxAbove
 
             mMainChannelView->singlePanner = true;
@@ -3045,21 +3060,25 @@ void ChannelGroupsView::updatePeerModeChannelViews(int specific)
         mMainChannelView->panLabel->setVisible(true);
         mMainChannelView->panSlider->setVisible(true);
         mMainChannelView->panSlider->setDoubleClickReturnValue(true, (chi & 2) ? 1.0f: -1.0f);
+        if (totalchans == 2 && chi == 0) {
+            mMainChannelView->panSlider->setDoubleClickReturnValue(true, 0.0); // MODIF : double-clic = stereo normale
+        }
 
         if (mMainChannelView->singlePanner && totalchans == 2 && chi == 0) {
-            mMainChannelView->panSlider->setSliderStyle(Slider::TwoValueHorizontal);
+            // MODIF : un seul bouton rotatif de balance pour un participant stereo
+            mMainChannelView->panSlider->setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
             mMainChannelView->panSlider->setTextBoxStyle(Slider::NoTextBox, true, 60, 12);
 
             mMainChannelView->singlePanner = false;
         } else if (!mMainChannelView->singlePanner && totalchans != 2) {
-            mMainChannelView->panSlider->setSliderStyle(Slider::LinearHorizontal); // LinearBar
+            mMainChannelView->panSlider->setSliderStyle(Slider::RotaryHorizontalVerticalDrag); // MODIF : rotatif
             mMainChannelView->panSlider->setTextBoxStyle(Slider::NoTextBox, true, 10, 2); // TextBoxAbove
 
             mMainChannelView->singlePanner = true;
         }
     } else {
         if (!mMainChannelView->singlePanner && totalchans != 2) {
-            mMainChannelView->panSlider->setSliderStyle(Slider::LinearHorizontal); // LinearBar
+            mMainChannelView->panSlider->setSliderStyle(Slider::RotaryHorizontalVerticalDrag); // MODIF : rotatif
             mMainChannelView->panSlider->setTextBoxStyle(Slider::NoTextBox, true, 10, 2); // TextBoxAbove
 
             mMainChannelView->singlePanner = true;
@@ -3069,11 +3088,12 @@ void ChannelGroupsView::updatePeerModeChannelViews(int specific)
         mMainChannelView->panLabel->setVisible(false);
     }
 
-    if (mMainChannelView->panSlider->isTwoValue()) {
+    if ((!mMainChannelView->singlePanner)) {
         auto pan1 = processor.getRemotePeerChannelPan(mPeerIndex, changroup, 0);
         auto pan2 = processor.getRemotePeerChannelPan(mPeerIndex, changroup, 1);
-        if (pan1 != mMainChannelView->panSlider->getMinValue() || pan2 != mMainChannelView->panSlider->getMaxValue()) {
-            mMainChannelView->panSlider->setMinAndMaxValues(pan1, pan2, dontSendNotification);
+        auto bal = stereoPairToBalance(pan1, pan2);
+        if (!mMainChannelView->panSlider->isMouseOverOrDragging() && bal != mMainChannelView->panSlider->getValue()) {
+            mMainChannelView->panSlider->setValue(bal, dontSendNotification);
         }
     }
     else {
@@ -3239,7 +3259,7 @@ void ChannelGroupsView::updatePeerModeChannelViews(int specific)
             pvf->panSlider->setDoubleClickReturnValue(true, 0.0);
 
             if (!pvf->singlePanner) {
-                pvf->panSlider->setSliderStyle(Slider::LinearHorizontal); // LinearBar
+                pvf->panSlider->setSliderStyle(Slider::RotaryHorizontalVerticalDrag); // MODIF : rotatif
                 pvf->panSlider->setTextBoxStyle(Slider::NoTextBox, true, 10, 2); // TextBoxAbove
 
                 pvf->singlePanner = true;
@@ -3247,8 +3267,8 @@ void ChannelGroupsView::updatePeerModeChannelViews(int specific)
                         
         }
 
-        if (pvf->panSlider->isTwoValue()) {
-            pvf->panSlider->setMinAndMaxValues(processor.getRemotePeerChannelPan(mPeerIndex, changroup, 0), processor.getRemotePeerChannelPan(mPeerIndex, changroup, 1), dontSendNotification);
+        if ((!pvf->singlePanner)) {
+            pvf->panSlider->setValue(stereoPairToBalance(processor.getRemotePeerChannelPan(mPeerIndex, changroup, 0), processor.getRemotePeerChannelPan(mPeerIndex, changroup, 1)), dontSendNotification);
         }
         else {        
             pvf->panSlider->setValue(processor.getRemotePeerChannelPan(mPeerIndex, changroup, chi), dontSendNotification);
@@ -4748,6 +4768,14 @@ void ChannelGroupsView::monitorEffectsEnableChanged(ChannelGroupMonitorEffectsVi
 
 
 
+// MODIF : conversion entre le bouton de balance unique et la paire de panoramiques stereo
+//  balance 0 = stereo normale (G a gauche, D a droite), -1 = tout a gauche, +1 = tout a droite
+static void balanceToStereoPair(double bal, float & pan1, float & pan2)
+{
+    pan1 = (float) jlimit(-1.0, 1.0, 2.0 * bal - 1.0);
+    pan2 = (float) jlimit(-1.0, 1.0, 2.0 * bal + 1.0);
+}
+
 void ChannelGroupsView::sliderValueChanged (Slider* slider)
 {
 
@@ -4760,9 +4788,9 @@ void ChannelGroupsView::sliderValueChanged (Slider* slider)
             return;
         }
         else if (slider == mMainChannelView->panSlider.get()) {
-            if (mMainChannelView->panSlider->isTwoValue()) {
-                float pan1 = mMainChannelView->panSlider->getMinValue();
-                float pan2 = mMainChannelView->panSlider->getMaxValue();
+            if ((!mMainChannelView->singlePanner)) {
+                float pan1, pan2; balanceToStereoPair(mMainChannelView->panSlider->getValue(), pan1, pan2);
+                
                 processor.setRemotePeerChannelPan(mPeerIndex, changroup, 0, pan1);
                 processor.setRemotePeerChannelPan(mPeerIndex, changroup, 1, pan2);
             }
@@ -4787,9 +4815,9 @@ void ChannelGroupsView::sliderValueChanged (Slider* slider)
                 break;
             }
             else if (pvf->panSlider.get() == slider) {
-                if (pvf->panSlider->isTwoValue()) {
-                    float pan1 = pvf->panSlider->getMinValue();
-                    float pan2 = pvf->panSlider->getMaxValue();
+                if ((!pvf->singlePanner)) {
+                    float pan1, pan2; balanceToStereoPair(pvf->panSlider->getValue(), pan1, pan2);
+                    
                     processor.setRemotePeerChannelPan(mPeerIndex, changroup, 0, pan1);
                     processor.setRemotePeerChannelPan(mPeerIndex, changroup, 1, pan2);
                 }
@@ -4821,9 +4849,9 @@ void ChannelGroupsView::sliderValueChanged (Slider* slider)
                 break;
             }
             else if (pvf->panSlider.get() == slider) {
-                if (pvf->panSlider->isTwoValue()) {
-                    float pan1 = pvf->panSlider->getMinValue();
-                    float pan2 = pvf->panSlider->getMaxValue();
+                if ((!pvf->singlePanner)) {
+                    float pan1, pan2; balanceToStereoPair(pvf->panSlider->getValue(), pan1, pan2);
+                    
                     processor.setInputChannelPan(changroup, 0, pan1);
                     processor.setInputChannelPan(changroup, 1, pan2);
                 }
