@@ -3098,7 +3098,7 @@ void ChannelGroupsView::updatePeerModeChannelViews(int specific)
 
     mMainChannelView->monitorSlider->setVisible(false);
 
-    float disalpha = 0.4;
+    float disalpha = 0.75; // MODIF : attenuation plus legere (etait 0.4)
     mMainChannelView->nameLabel->setAlpha(connected ? 1.0 : 0.8);
     mMainChannelView->levelSlider->setAlpha((recvactive && !safetymuted) ? 1.0 : disalpha);
 
@@ -3265,7 +3265,7 @@ void ChannelGroupsView::updatePeerModeChannelViews(int specific)
         pvf->monfxButton->setVisible(false);
         pvf->nameEditor->setVisible(false);
 
-        const float disalpha = 0.4;
+        const float disalpha = 0.75; // MODIF : attenuation plus legere (etait 0.4)
         pvf->nameLabel->setAlpha(connected ? 1.0 : 0.8);
         pvf->levelSlider->setAlpha((recvactive && !safetymuted) ? 1.0 : disalpha);
 
