@@ -1015,6 +1015,14 @@ void ChannelGroupsView::configLevelSlider(Slider * slider, bool monmode)
     
     slider->setTextBoxStyle(Slider::TextBoxAbove, true, 100, 12);
 
+    if (!monmode) {
+        // MODIF : curseurs de volume plus contrastes (meilleure lisibilite)
+        slider->setColour(Slider::trackColourId, Colour(0xffffd400));      // jaune vif
+        slider->setColour(Slider::thumbColourId, Colours::white);          // poignee blanche
+        slider->setColour(Slider::backgroundColourId, Colour(0xff5a5a5a)); // rail gris clair
+        slider->setColour(Slider::textBoxTextColourId, Colours::white);    // valeur en blanc
+    }
+
     if (monmode) {
         slider->setRange(0.0, 1.0, 0.0);
         slider->setMouseDragSensitivity(90);
