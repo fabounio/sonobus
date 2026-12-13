@@ -1493,7 +1493,8 @@ ChannelGroupView * ChannelGroupsView::createChannelGroupView(bool first)
     // meters
     auto flags = foleys::LevelMeter::Minimal /* | foleys::LevelMeter::SingleChannel */;
     
-    pvf->meter = std::make_unique<foleys::LevelMeter>(flags);
+    // MODIF : vu-metres des participants a l'horizontale
+    pvf->meter = std::make_unique<foleys::LevelMeter>(mPeerMode ? (flags | foleys::LevelMeter::Horizontal) : flags);
     pvf->meter->setLookAndFeel(&(pvf->rmeterLnf));
     pvf->meter->setRefreshRateHz(metersActive ? 8 : 0);
     pvf->meter->addMouseListener(this, false);
@@ -2073,13 +2074,13 @@ void ChannelGroupsView::updateLayoutForRemotePeer(bool notify)
 
             pvf->inbox.items.add(FlexItem(namewidth, minitemheight, pvf->namebox).withMargin(0).withFlex(0));
 
-            // MODIF : vu-metre place juste a droite du nom du participant
-            pvf->inbox.items.add(FlexItem(4, 3));
-            if (i < 0) {
-                pvf->inbox.items.add(FlexItem(mainmeterwidth, minitemheight, *pvf->meter).withMargin(0).withFlex(0));
-            } else {
-                pvf->inbox.items.add(FlexItem(meterwidth, minitemheight, *pvf->meter).withMargin(0).withFlex(0));
+            // MODIF : vu-metre horizontal et long, juste a droite du nom du participant
+            pvf->inbox.items.add(FlexItem(6, 3));
+            {
+                const int hmeterwidth = isNarrow ? 90 : 160;
+                pvf->inbox.items.add(FlexItem(hmeterwidth, minitemheight, *pvf->meter).withMargin(2).withFlex(0));
             }
+            pvf->inbox.items.add(FlexItem(6, 3));
 
             if (!isNarrow) {
                 pvf->inbox.items.add(FlexItem(6, 3));

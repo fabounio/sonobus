@@ -1564,7 +1564,11 @@ void SonobusAudioProcessorEditor::configLevelSlider(Slider * slider)
     //slider->setPopupDisplayEnabled(true, false, this);
     slider->setColour(Slider::textBoxBackgroundColourId, Colours::transparentBlack);
     slider->setColour(Slider::textBoxOutlineColourId, Colours::transparentBlack);
-    slider->setColour(Slider::textBoxTextColourId, Colour(0x90eeeeee));
+    slider->setColour(Slider::textBoxTextColourId, Colours::white);     // MODIF : valeur en blanc (etait gris)
+    // MODIF : memes couleurs contrastees que les curseurs des participants
+    slider->setColour(Slider::trackColourId, Colour(0xffffd400));      // jaune vif
+    slider->setColour(Slider::thumbColourId, Colours::white);          // poignee blanche
+    slider->setColour(Slider::backgroundColourId, Colour(0xff5a5a5a)); // rail gris clair
     slider->setColour(TooltipWindow::textColourId, Colour(0xf0eeeeee));
 
     slider->setLookAndFeel(&sonoSliderLNF);
