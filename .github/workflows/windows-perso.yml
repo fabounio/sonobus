@@ -1,0 +1,36 @@
+name: Windows (version perso)
+
+on:
+  push:
+    branches: [version-perso]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SDK ASIO (cartes son pro sous Windows)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://download.steinberg.net/sdk_downloads/asiosdk_2.3.3_2019-06-14.zip -OutFile asio.zip
+          Expand-Archive asio.zip -DestinationPath ..\asio-tmp
+          $d = Get-ChildItem ..\asio-tmp -Directory | Select-Object -First 1
+          Move-Item $d.FullName ..\asiosdk
+          Get-ChildItem ..\asiosdk
+
+      - name: Configuration
+        run: cmake -A x64 -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilation
+        run: cmake --build build --config Release --target SonoBus_Standalone -- /m
+
+      - name: Liste des fichiers produits
+        shell: pwsh
+        run: Get-ChildItem -Recurse build\SonoBus_artefacts\Release\Standalone
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SonoBus-perso-Windows
+          path: build/SonoBus_artefacts/Release/Standalone/
