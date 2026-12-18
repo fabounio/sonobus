@@ -760,13 +760,14 @@ SonobusAudioProcessorEditor::SonobusAudioProcessorEditor (SonobusAudioProcessor&
     
     auto flags = foleys::LevelMeter::Minimal; //|foleys::LevelMeter::MaxNumber;
     
-    inputMeter = std::make_unique<foleys::LevelMeter>(flags);
+    // MODIF : vu-metres principaux (envoi et sortie) a l'horizontale
+    inputMeter = std::make_unique<foleys::LevelMeter>(flags | foleys::LevelMeter::Horizontal);
     inputMeter->setLookAndFeel(&inMeterLnf);
     inputMeter->setRefreshRateHz(8);
     inputMeter->setMeterSource (&processor.getSendMeterSource());
     inputMeter->addMouseListener(this, false);
     
-    outputMeter = std::make_unique<foleys::LevelMeter>(flags);
+    outputMeter = std::make_unique<foleys::LevelMeter>(flags | foleys::LevelMeter::Horizontal);
     outputMeter->setLookAndFeel(&outMeterLnf);
     outputMeter->setRefreshRateHz(8);
     outputMeter->setMeterSource (&processor.getOutputMeterSource());            
@@ -4681,13 +4682,15 @@ void SonobusAudioProcessorEditor::updateLayout()
     outBox.flexDirection = FlexBox::Direction::column;
     outBox.items.add(FlexItem(minKnobWidth, minitemheight, *mOutGainSlider).withMargin(0).withFlex(1)); //.withAlignSelf(FlexItem::AlignSelf::center));
 
+    // MODIF : vu-metres horizontaux et longs
+    const int hmainmeterwidth = isNarrow ? 90 : 160;
     inMeterBox.items.clear();
     inMeterBox.flexDirection = FlexBox::Direction::column;
-    inMeterBox.items.add(FlexItem(inmeterwidth, minitemheight, *inputMeter).withMargin(0).withFlex(1).withMaxWidth(inmeterwidth).withAlignSelf(FlexItem::AlignSelf::center));
+    inMeterBox.items.add(FlexItem(80, minitemheight - 4, *inputMeter).withMargin(2).withFlex(1));
 
     mainMeterBox.items.clear();
     mainMeterBox.flexDirection = FlexBox::Direction::column;
-    mainMeterBox.items.add(FlexItem(outmeterwidth, minitemheight, *outputMeter).withMargin(0).withFlex(1).withMaxWidth(outmeterwidth).withAlignSelf(FlexItem::AlignSelf::center));
+    mainMeterBox.items.add(FlexItem(hmainmeterwidth, minitemheight - 4, *outputMeter).withMargin(2).withFlex(1));
     
     inputPannerBox.items.clear();
     inputPannerBox.flexDirection = FlexBox::Direction::row;
@@ -4708,7 +4711,9 @@ void SonobusAudioProcessorEditor::updateLayout()
     inputButtonBox.flexDirection = FlexBox::Direction::row;
     inputButtonBox.items.add(FlexItem(4, 6).withMargin(0).withFlex(0.1));
     inputButtonBox.items.add(FlexItem(mutew, minitemheight, *mInSoloButton).withMargin(0).withFlex(0) ); //.withMaxWidth(maxPannerWidth));
-    inputButtonBox.items.add(FlexItem(2, 6).withMargin(0).withFlex(0.2));
+    // MODIF : vu-metre d'envoi horizontal, sous le curseur d'ecoute, entre SOLO et les outils
+    inputButtonBox.items.add(FlexItem(8, 6).withMargin(0).withFlex(0));
+    inputButtonBox.items.add(FlexItem(80, minitemheight, inMeterBox).withMargin(0).withFlex(1));
     //inputButtonBox.items.add(FlexItem(mutew, minitemheight, *mMonDelayButton).withMargin(0).withFlex(0) ); //.withMaxWidth(maxPannerWidth));
     inputButtonBox.items.add(FlexItem(3, 4));
     inputButtonBox.items.add(FlexItem(toolwidth, minitemheight, *mSoundboardButton).withMargin(0).withFlex(0) ); //.withMaxWidth(maxPannerWidth));
@@ -4725,12 +4730,10 @@ void SonobusAudioProcessorEditor::updateLayout()
     inputMainBox.items.clear();
     inputMainBox.flexDirection = FlexBox::Direction::row;
     inputMainBox.items.add(FlexItem(jmax(choicew + 4, 2*mutew + 16), minitemheight + minitemheight + 4, inputLeftBox).withMargin(0).withFlex(1)); //.withMaxWidth(isNarrow ? 160 : 120));
-    inputMainBox.items.add(FlexItem(4, 6).withMargin(0).withFlex(0));
-    inputMainBox.items.add(FlexItem(inmeterwidth, minitemheight, inMeterBox).withMargin(0).withFlex(0));
-    inputMainBox.items.add(FlexItem(4, 6).withMargin(0).withFlex(0));
+    inputMainBox.items.add(FlexItem(8, 6).withMargin(0).withFlex(0)); // MODIF : vu-metre deplace sous le curseur d'ecoute
     inputMainBox.items.add(FlexItem(jmax(minSliderWidth, 2*mutew + 16), minitemheight + minitemheight +4, inputRightBox).withMargin(0).withFlex(1)) ; //.withMaxWidth(isNarrow ? 160 : 120));
 
-    int minmainw = jmax(minPannerWidth, 2*mutew + 8) + inmeterwidth + jmax(minPannerWidth, 2*mutew + 8);
+    int minmainw = jmax(minPannerWidth, 2*mutew + 8) + 8 + jmax(minPannerWidth, 2*mutew + 8 + 80); // MODIF
     
     outputMainBox.items.clear();
     outputMainBox.flexDirection = FlexBox::Direction::row;
@@ -4741,7 +4744,7 @@ void SonobusAudioProcessorEditor::updateLayout()
     outputMainBox.items.add(FlexItem(4, 6).withMargin(0).withFlex(0));
     outputMainBox.items.add(FlexItem(minSliderWidth, minitemheight, outBox).withMargin(0).withFlex(1)); //.withMaxWidth(isNarrow ? 160 : 120));
     outputMainBox.items.add(FlexItem(4, 6).withMargin(0).withFlex(0));
-    outputMainBox.items.add(FlexItem(outmeterwidth, minitemheight, mainMeterBox).withMargin(0).withFlex(0));
+    outputMainBox.items.add(FlexItem(hmainmeterwidth, minitemheight, mainMeterBox).withMargin(0).withFlex(0)); // MODIF : vu-metre horizontal
     if (isNarrow) {
         outputMainBox.items.add(FlexItem(21, 6).withMargin(0).withFlex(0));
     } else {
@@ -5032,7 +5035,7 @@ void SonobusAudioProcessorEditor::updateLayout()
 
     if (!isNarrow) {
         toolbarBox.items.add(FlexItem(1, 5).withMargin(0).withFlex(0.1));
-        toolbarBox.items.add(FlexItem(120, minitemheight, outputMainBox).withMargin(0).withFlex(1).withMaxWidth(390));
+        toolbarBox.items.add(FlexItem(120, minitemheight, outputMainBox).withMargin(0).withFlex(1).withMaxWidth(390 + 170)); // MODIF : place pour le vu-metre horizontal
         toolbarBox.items.add(FlexItem(6, 6).withMargin(0).withFlex(0));
     }
     else {    
