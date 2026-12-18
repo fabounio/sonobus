@@ -3,7 +3,11 @@ name: Windows (version perso)
 on:
   push:
     branches: [version-perso]
+    tags: ['perso-*']
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-windows:
@@ -34,3 +38,24 @@ jobs:
         with:
           name: SonoBus-perso-Windows
           path: build/SonoBus_artefacts/Release/Standalone/
+
+      - name: Page de telechargement publique (Release)
+        if: startsWith(github.ref, 'refs/tags/perso-')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Compress-Archive -Path build\SonoBus_artefacts\Release\Standalone\SonoBus.exe -DestinationPath SonoBus-perso-Windows.zip
+          $notes = @"
+          Version personnalisee de SonoBus 1.7.2 pour Windows (64 bits), plus lisible pour les personnes malvoyantes :
+          - noms des participants plus gros, en gras et en blanc
+          - vu-metres horizontaux et longs, a cote des noms, et pour l'envoi et la sortie
+          - curseurs de volume en jaune vif avec poignee blanche
+          - panoramique en petit bouton rotatif
+
+          Installation : decompresser le zip et lancer SonoBus.exe (rien a installer).
+          Au premier lancement, Windows affiche "Windows a protege votre ordinateur" :
+          cliquer sur "Informations complementaires" puis "Executer quand meme".
+          Compatible avec le SonoBus officiel des autres participants.
+          "@
+          gh release create "${{ github.ref_name }}" SonoBus-perso-Windows.zip --repo "${{ github.repository }}" --title "SonoBus perso (Windows)" --notes $notes
