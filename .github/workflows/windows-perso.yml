@@ -1,4 +1,4 @@
-name: Windows (version perso)
+name: Windows et Mac (version perso)
 
 on:
   push:
@@ -26,7 +26,6 @@ jobs:
           Expand-Archive asio.zip -DestinationPath ..\asio-tmp
           $d = Get-ChildItem ..\asio-tmp -Directory | Select-Object -First 1
           Move-Item $d.FullName ..\asiosdk
-          Get-ChildItem ..\asiosdk
 
       - name: Configuration
         run: cmake -A x64 -B build -DCMAKE_BUILD_TYPE=Release
@@ -34,32 +33,91 @@ jobs:
       - name: Compilation
         run: cmake --build build --config Release --target SonoBus_Standalone -- /m
 
-      - name: Liste des fichiers produits
+      - name: Archive zip
         shell: pwsh
-        run: Get-ChildItem -Recurse build\SonoBus_artefacts\Release\Standalone
+        run: Compress-Archive -Path build\SonoBus_artefacts\Release\Standalone\SonoBus.exe -DestinationPath SonoBus-perso-Windows.zip
 
       - uses: actions/upload-artifact@v4
         with:
           name: SonoBus-perso-Windows
-          path: build/SonoBus_artefacts/Release/Standalone/
+          path: SonoBus-perso-Windows.zip
+
+  build-macos:
+    runs-on: macos-latest
+    env:
+      # sans cible de deploiement, l'outil juceaide de l'ancien JUCE ne compile pas sur macOS recent
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configuration
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64
+
+      - name: Compilation (application seule, sans plugins)
+        run: cmake --build build --config Release --target SonoBus_Standalone -j "$(sysctl -n hw.logicalcpu)"
+
+      - name: Identite propre et signature locale
+        run: |
+          APP=$(find build/SonoBus_artefacts/Release -maxdepth 3 -name "SonoBus.app" | head -1)
+          mkdir -p out
+          ditto --norsrc --noextattr "$APP" "out/SonoBus perso.app"
+          PL="out/SonoBus perso.app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.Sonosaurus.SonoBus.perso" "$PL"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName SonoBus perso" "$PL"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string SonoBus perso" "$PL" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName SonoBus perso" "$PL"
+          xattr -cr "out/SonoBus perso.app"
+          codesign --force --deep --sign - "out/SonoBus perso.app"
+          codesign --verify --deep --strict "out/SonoBus perso.app"
+          cd out && ditto -c -k --keepParent "SonoBus perso.app" ../SonoBus-perso-Mac-AppleSilicon.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SonoBus-perso-Mac-AppleSilicon
+          path: SonoBus-perso-Mac-AppleSilicon.zip
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+          merge-multiple: true
 
       - name: Page de telechargement publique (Release)
-        if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
         run: |
-          Compress-Archive -Path build\SonoBus_artefacts\Release\Standalone\SonoBus.exe -DestinationPath SonoBus-perso-Windows.zip
-          $notes = @"
-          Version personnalisee de SonoBus 1.7.2 pour Windows (64 bits), plus lisible pour les personnes malvoyantes :
+          cat > notes.md <<'NOTES'
+          Version personnalisée de SonoBus 1.7.2, plus lisible pour les personnes malvoyantes :
           - noms des participants plus gros, en gras et en blanc
-          - vu-metres horizontaux et longs, a cote des noms, et pour l'envoi et la sortie
-          - curseurs de volume en jaune vif avec poignee blanche
+          - vu-mètres horizontaux et longs, à côté des noms, ainsi que pour l'envoi et la sortie
+          - curseurs de volume en jaune vif avec poignée blanche
           - panoramique en petit bouton rotatif
 
-          Installation : decompresser le zip et lancer SonoBus.exe (rien a installer).
-          Au premier lancement, Windows affiche "Windows a protege votre ordinateur" :
-          cliquer sur "Informations complementaires" puis "Executer quand meme".
           Compatible avec le SonoBus officiel des autres participants.
-          "@
-          gh release create "${{ inputs.release_tag }}" --target "${{ github.sha }}" SonoBus-perso-Windows.zip --repo "${{ github.repository }}" --title "SonoBus perso (Windows)" --notes $notes
+
+          ## Windows (64 bits) : SonoBus-perso-Windows.zip
+          Décompresser le zip et lancer SonoBus.exe (rien à installer).
+          Au premier lancement, Windows affiche « Windows a protégé votre ordinateur » :
+          cliquer sur « Informations complémentaires » puis « Exécuter quand même ».
+
+          ## Mac Apple Silicon (M1 à M4…) : SonoBus-perso-Mac-AppleSilicon.zip
+          Décompresser le zip et glisser « SonoBus perso » dans le dossier Applications.
+          L'application n'est pas certifiée par Apple : au premier lancement, macOS la bloque.
+          Ouvrir Réglages Système > Confidentialité et sécurité, descendre en bas et cliquer sur « Ouvrir quand même »,
+          puis confirmer. Il faut le faire une seule fois.
+          (Si macOS dit que l'application est « endommagée » : dans le Terminal, taper
+          xattr -cr "/Applications/SonoBus perso.app" puis relancer.)
+          NOTES
+          sed -i 's/^          //' notes.md
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release edit "$TAG" --repo "$REPO" --title "SonoBus perso (Windows et Mac)" --notes-file notes.md
+            gh release upload "$TAG" dl/*.zip --repo "$REPO" --clobber
+          else
+            gh release create "$TAG" dl/*.zip --repo "$REPO" --target "${{ github.sha }}" --title "SonoBus perso (Windows et Mac)" --notes-file notes.md
+          fi
